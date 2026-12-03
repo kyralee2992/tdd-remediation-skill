@@ -74,6 +74,12 @@ Then open your agent and type `/tdd-audit`. It handles the rest.
 
 Every finding now carries a **confidence score** (0.0–1.0). Patterns with a historically high false-positive rate are pre-tagged at 0.65–0.75; all others default to 0.85. Use `confidence < 0.80` as a noise filter when triaging large codebases.
 
+**Self-hardening (2026-12)**: `tdd-audit` now protects callers against the exact attack classes it used to be vulnerable to:
+- Private/metadata/0.0.0.0/IPv6 `baseUrl` and webhook targets are rejected even over HTTPS (no credential exfil to 169.254.169.254, 10/172/192.168, metadata.google.internal, ::1, fc00::, etc.).
+- `safeScanPath` / `safePath` call `realpathSync` after the lexical check — symlink project roots or scan paths that escape the repo are rejected.
+- All git/gh operations in memory-contrib use `spawnSync` argv arrays (no shell strings).
+- `.tdd-audit.json` (contains provider keys and `memory.apiKey`) is gitignored by default.
+
 ---
 
 ## How it works
