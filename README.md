@@ -78,7 +78,6 @@ Every finding now carries a **confidence score** (0.0–1.0). Patterns with a hi
 - Private/metadata/0.0.0.0/IPv6 `baseUrl` and webhook targets are rejected even over HTTPS (no credential exfil to 169.254.169.254, 10/172/192.168, metadata.google.internal, ::1, fc00::, etc.).
 - `safeScanPath` / `safePath` call `realpathSync` after the lexical check — symlink project roots or scan paths that escape the repo are rejected.
 - All git/gh operations in memory-contrib use `spawnSync` argv arrays (no shell strings).
-- `.tdd-audit.json` (contains provider keys and `memory.apiKey`) is gitignored by default.
 
 ---
 
