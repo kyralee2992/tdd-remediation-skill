@@ -30,11 +30,11 @@ npx @lhi/tdd-audit --local
 
 On first run the installer:
 
-1. Installs the `/tdd-audit` skill (`SKILL.md`, `prompts/`, `templates/`) and workflow/command shortcode into `.claude/` or `.agents/` (omit `--local` to install globally in `~/`)
-2. Scaffolds a security test directory (`__tests__/security/`, `tests/security/`, `security/`, or `test/security/` depending on your framework) with starter exploit-test boilerplate
-3. Adds `"test:security"` to `package.json` for Node.js projects (Jest, Vitest, Mocha)
-4. Scaffolds `.github/workflows/security-tests.yml` and `.github/workflows/ci.yml` with SHA-pinned GitHub Actions (if they don't already exist)
-5. Runs a quick static regex scan for common vulnerability patterns and updates your `README.md` badge (skip with `--skip-scan`)
+1. Detects your test framework and app stack, then installs the `/tdd-audit` skill (`SKILL.md`, `prompts/`, `templates/`) plus the `/tdd-audit` command/workflow shortcode into `.claude/skills/tdd-remediation` (or `.agents/`) — omit `--local` to install globally under `~/`
+2. Scaffolds a security test directory (`__tests__/security/`, `tests/security/`, `security/`, or `test/security/`) with framework-matched exploit-test boilerplate
+3. Adds `"test:security"` to `package.json` for Node projects (Jest/Vitest/Mocha) when missing
+4. Creates `.github/workflows/security-tests.yml` and `.github/workflows/ci.yml` (SHA-pinned actions, only if the files do not already exist)
+5. Runs a fast static regex scan (`quickScan`) and injects the tdd-audit badge into your `README.md` (skip with `--skip-scan`)
 
 Then open your coding agent and run `/tdd-audit`.
 
