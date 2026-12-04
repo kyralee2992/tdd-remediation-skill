@@ -1,6 +1,6 @@
 # @lhi/tdd-audit
 ![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
-[![tdd-audit](https://img.shields.io/badge/tdd--audit-passing-brightgreen)](https://www.npmjs.com/package/@lhi/tdd-audit) <!-- tdd-audit-badge -->
+[![tdd-audit](https://img.shields.io/badge/tdd--audit-1%20high-orange)](https://www.npmjs.com/package/@lhi/tdd-audit) <!-- tdd-audit-badge -->
 
 Security skill installer and `/tdd-audit` agent plugin for Claude Code, Gemini CLI, Codex, OpenCode, and Cursor. Installs the TDD security remediation skill, scaffolds exploit-test boilerplate, and runs an initial static pattern scan.
 
