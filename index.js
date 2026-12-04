@@ -176,42 +176,6 @@ if (framework !== 'pytest' && framework !== 'go' && fs.existsSync(pkgPath)) {
   }
 }
 
-// ─── Scaffold CI Workflows ────────────────────────────────────────────────────
-
-const ciWorkflowDir = path.join(projectDir, '.github', 'workflows');
-fs.mkdirSync(ciWorkflowDir, { recursive: true });
-
-const ciWorkflows = [
-  {
-    destName: 'security-tests.yml',
-    templateMap: {
-      jest: 'security-tests.node.yml', vitest: 'security-tests.node.yml',
-      mocha: 'security-tests.node.yml', pytest: 'security-tests.python.yml',
-      go: 'security-tests.go.yml', flutter: 'security-tests.flutter.yml',
-    },
-  },
-  {
-    destName: 'ci.yml',
-    templateMap: {
-      jest: 'ci.node.yml', vitest: 'ci.node.yml', mocha: 'ci.node.yml',
-      pytest: 'ci.python.yml', go: 'ci.go.yml', flutter: 'ci.flutter.yml',
-    },
-  },
-];
-
-for (const { destName, templateMap } of ciWorkflows) {
-  const destPath = path.join(ciWorkflowDir, destName);
-  if (!fs.existsSync(destPath)) {
-    const srcPath = path.join(__dirname, 'templates', 'workflows', templateMap[framework]);
-    if (fs.existsSync(srcPath)) {
-      fs.copyFileSync(srcPath, destPath);
-      console.log(`✅ Scaffolded .github/workflows/${destName}`);
-    }
-  } else {
-    console.log(`   .github/workflows/${destName} already exists — skipped`);
-  }
-}
-
 // ─── Pre-commit Hook (opt-in) ─────────────────────────────────────────────────
 
 if (withHooks) {
