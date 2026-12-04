@@ -274,12 +274,13 @@ describe('remediate', () => {
     expect(results.every(r => r.finding.severity === 'HIGH')).toBe(true);
   });
 
-  test('results include remediated status and parsed fields', async () => {
+  test('results include unproven status and parsed fields when verify is omitted', async () => {
     const results = await remediate({
       findings: [findings[0]],
       provider: 'openai', apiKey: 'k',
     });
-    expect(results[0].status).toBe('remediated');
+    // SEC-40: without verify:true + evidence, model JSON alone must not claim remediated.
+    expect(results[0].status).toBe('unproven');
     expect(results[0].exploitTest).toBeDefined();
     expect(results[0].patch).toBeDefined();
   });

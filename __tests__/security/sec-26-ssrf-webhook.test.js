@@ -99,15 +99,16 @@ describe('SEC-26 — SSRF via webhook URL in POST /audit', () => {
 
   test('accepts https:// webhook with valid host', async () => {
     const res = await postAudit({
-      path:    '.',
-      webhook: 'https://hooks.example.com/tdd-audit',
+      path:     '.',
+      findings: [],
+      webhook:  'https://hooks.example.com/tdd-audit',
     });
     // 202 Accepted — webhook is queued for fire-and-forget after job completes
     expect(res.statusCode).toBe(202);
   });
 
   test('omitting webhook is fine — no error', async () => {
-    const res = await postAudit({ path: '.' });
+    const res = await postAudit({ path: '.', findings: [] });
     expect(res.statusCode).toBe(202);
   });
 });

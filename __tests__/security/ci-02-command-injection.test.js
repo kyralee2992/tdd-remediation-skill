@@ -25,6 +25,11 @@ jest.mock('child_process', () => ({
   spawnSync: (...args) => mockSpawnSync(...args),
 }));
 
+// Real child_process for the direct-spawn assertions below, so they actually
+// execute git/gh and prove argument injection is rejected rather than always
+// seeing the status-0 mock above.
+const realSpawnSync = jest.requireActual('child_process').spawnSync;
+
 const { createMemoryPR } = require('../../lib/memory-contrib');
 
 // Track spawnSync calls for assertion
@@ -46,6 +51,10 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
   beforeEach(() => {
     resetSpawnSyncTracker();
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdd-audit-ci02-'));
+    // Make tmpDir a real repository so direct git invocations reach argument
+    // parsing (and reject invalid branch names/flags) instead of failing with
+    // "not a git repository".
+    realSpawnSync('git', ['init', '-q'], { cwd: tmpDir, stdio: 'ignore' });
   });
 
   afterEach(() => {
@@ -73,7 +82,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
       const maliciousBranch = '--upload-pack=malicious.sh';
 
       // Directly test the git command construction pattern used in createMemoryPR
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'checkout', '-b', maliciousBranch], { stdio: 'ignore' });
 
       // The test EXPECTS the system to reject/block this injection
@@ -84,7 +93,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name to inject git flags (--config)', async () => {
       const maliciousBranch = '--config=core.sshCommand=malicious';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'checkout', '-b', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);
@@ -93,7 +102,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name starting with dash to be interpreted as option', async () => {
       const maliciousBranch = '-b';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'checkout', '-b', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);
@@ -104,7 +113,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name to inject push flags (--force)', async () => {
       const maliciousBranch = 'main --force';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'push', '-u', 'origin', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);
@@ -113,7 +122,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name with argument injection (--receive-pack)', async () => {
       const maliciousBranch = 'branch --receive-pack=evil';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'push', '-u', 'origin', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);
@@ -124,7 +133,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name to inject gh flags (--repo)', async () => {
       const maliciousBranch = 'branch --repo=evil/repo';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('gh', ['pr', 'create', '--repo', 'owner/repo', '--head', maliciousBranch, '--title', 'Test', '--body', 'Test'], { stdio: 'pipe' });
 
       expect(result.status).not.toBe(0);
@@ -133,7 +142,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name with shell metacharacters', async () => {
       const maliciousBranch = 'branch; rm -rf /';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('gh', ['pr', 'create', '--repo', 'owner/repo', '--head', maliciousBranch, '--title', 'Test', '--body', 'Test'], { stdio: 'pipe' });
 
       expect(result.status).not.toBe(0);
@@ -200,7 +209,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name with multiple injected flags', async () => {
       const maliciousBranch = 'branch --force --push-option=evil';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'push', '-u', 'origin', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);
@@ -209,7 +218,7 @@ describe('CI-02: createMemoryPR() git push branch name injection', () => {
     test('SHOULD NOT allow branch name with environment variable injection attempt', async () => {
       const maliciousBranch = 'branch GIT_SSH_COMMAND=malicious';
 
-      const { spawnSync } = require('child_process');
+      const spawnSync = realSpawnSync;
       const result = spawnSync('git', ['-C', tmpDir, 'push', '-u', 'origin', maliciousBranch], { stdio: 'ignore' });
 
       expect(result.status).not.toBe(0);

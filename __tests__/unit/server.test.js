@@ -657,7 +657,33 @@ describe('handleRequest() — trustProxy x-forwarded-for + socket absent', () =>
 
 describe('start() — default args parameter', () => {
   test('start() with no arguments uses default [] (covers default-arg branch)', async () => {
-    const server = await start(); // uses default args = []
+    const { DEFAULTS } = require('../../lib/config');
+
+    // Calling start() with no args would default to port 3000 and bind a real
+    // socket on 0.0.0.0:3000, colliding with other suites under parallel jest
+    // workers (EADDRINUSE). Isolate the module with buildApp mocked so listen
+    // resolves without binding, while still exercising the default-arg branch.
+    let isolatedStart;
+    let fakeBuildApp;
+    let fakeListen;
+    jest.isolateModules(() => {
+      fakeListen = jest.fn().mockResolvedValue(undefined);
+      fakeBuildApp = jest.fn(() => ({ listen: fakeListen, server: { close: jest.fn() } }));
+      jest.doMock('../../lib/plugin', () => {
+        const actual = jest.requireActual('../../lib/plugin');
+        return { ...actual, buildApp: fakeBuildApp };
+      });
+      isolatedStart = require('../../lib/server').start;
+    });
+
+    const server = await isolatedStart(); // uses default args = []
     server.close();
+
+    expect(fakeBuildApp).toHaveBeenCalledTimes(1);
+    expect(fakeListen).toHaveBeenCalledWith({
+      port: DEFAULTS.port,
+      host: '0.0.0.0',
+    });
+    expect(DEFAULTS.port).toBe(3000);
   });
 });
