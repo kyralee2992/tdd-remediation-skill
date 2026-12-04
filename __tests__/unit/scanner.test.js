@@ -604,6 +604,85 @@ describe('quickScan — JWT alg:none, timing-unsafe comparison, ReDoS', () => {
   });
 });
 
+// ─── quickScan — PQC readiness patterns ──────────────────────────────────────
+
+describe('quickScan — PQC readiness (quantum-vulnerable crypto, weak keys, TLS)', () => {
+  let tmp;
+  afterEach(() => tmp && rmrf(tmp));
+
+  function scanFile(filename, content) {
+    tmp = makeTmpProject({ [filename]: content });
+    return quickScan(tmp);
+  }
+
+  const byName = (findings, name) => findings.filter(f => f.name === name);
+
+  test('RSA-2048 generateKeyPairSync is flagged as Quantum-Vulnerable Crypto', () => {
+    const findings = scanFile('src/keys.js', "generateKeyPairSync('rsa', { modulusLength: 2048 });");
+    expect(byName(findings, 'Quantum-Vulnerable Crypto')).toHaveLength(1);
+  });
+
+  test('RSA-2048 generateKeyPairSync is also flagged as Weak Key Size', () => {
+    const findings = scanFile('src/keys.js', "generateKeyPairSync('rsa', { modulusLength: 2048 });");
+    expect(byName(findings, 'Weak Key Size')).toHaveLength(1);
+  });
+
+  test('Go rsa.GenerateKey(2048) is flagged as Quantum-Vulnerable Crypto', () => {
+    const findings = scanFile('crypto/keys.go', 'key, err := rsa.GenerateKey(rand.Reader, 2048)');
+    expect(byName(findings, 'Quantum-Vulnerable Crypto')).toHaveLength(1);
+  });
+
+  test('Python ec.generate_private_key() is flagged as Quantum-Vulnerable Crypto', () => {
+    const findings = scanFile('keys.py', 'key = ec.generate_private_key(ec.SECP256R1())');
+    expect(byName(findings, 'Quantum-Vulnerable Crypto')).toHaveLength(1);
+  });
+
+  test('ML-KEM / X25519MLKEM768 / ML-DSA fixtures produce zero PQC findings', () => {
+    const findings = scanFile('src/pqc.js', [
+      "generateKeyPairSync('ml-kem', {});",
+      "const opts = { namedCurve: 'X25519MLKEM768' };",
+      'ssl_ecdh_curve X25519MLKEM768;',
+      'const sig = ml_dsa_44();',
+    ].join('\n'));
+    for (const name of ['Quantum-Vulnerable Crypto', 'Weak Key Size', 'PQC TLS Off']) {
+      expect(byName(findings, name)).toHaveLength(0);
+    }
+  });
+
+  test('PQC TLS Off matches GODEBUG tlsmlkem=0', () => {
+    const findings = scanFile('deploy/tls.yml', 'GODEBUG=tlsmlkem=0');
+    expect(byName(findings, 'PQC TLS Off')).toHaveLength(1);
+  });
+
+  test('PQC TLS Off is still flagged inside a test file (not skipInTests)', () => {
+    const findings = scanFile('__tests__/tls.test.js', 'GODEBUG=tlsmlkem=0');
+    const hits = byName(findings, 'PQC TLS Off');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].inTestFile).toBe(true);
+    expect(hits[0].likelyFalsePositive).toBe(false);
+  });
+
+  test('skipInTests patterns are marked likely false positives in test files', () => {
+    const findings = scanFile('__tests__/keygen.test.js', "generateKeyPairSync('rsa', { modulusLength: 2048 });");
+    for (const name of ['Quantum-Vulnerable Crypto', 'Weak Key Size']) {
+      const hits = byName(findings, name);
+      expect(hits).toHaveLength(1);
+      expect(hits[0].inTestFile).toBe(true);
+      expect(hits[0].likelyFalsePositive).toBe(true);
+    }
+  });
+
+  test('findings surface the configured confidence values', () => {
+    const findings = scanFile('src/keys.js', [
+      "generateKeyPairSync('rsa', { modulusLength: 2048 });",
+      'tlsmlkem = 0;',
+    ].join('\n'));
+    expect(byName(findings, 'Quantum-Vulnerable Crypto')[0].confidence).toBe(0.8);
+    expect(byName(findings, 'Weak Key Size')[0].confidence).toBe(0.75);
+    expect(byName(findings, 'PQC TLS Off')[0].confidence).toBe(0.6);
+  });
+});
+
 // ─── VULN_PATTERNS — catalogue integrity ─────────────────────────────────────
 
 describe('VULN_PATTERNS', () => {

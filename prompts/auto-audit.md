@@ -15,7 +15,7 @@ When invoked in Auto-Audit mode, proactively secure the user's entire repository
 
 ## Signal
 ```
-SCOPE: sql-injection | nosql-injection | template-injection | xss | idor | cmd-injection | path-traversal | ssrf | open-redirect | broken-auth | mass-assign | proto-pollution | weak-crypto | sensitive-storage | tls-bypass | hardcoded-secrets | missing-rate-limit | missing-security-headers | cors-wildcard | xxe | insecure-deserialization | webview-js-bridge
+SCOPE: sql-injection | nosql-injection | template-injection | xss | idor | cmd-injection | path-traversal | ssrf | open-redirect | broken-auth | mass-assign | proto-pollution | weak-crypto | sensitive-storage | tls-bypass | hardcoded-secrets | missing-rate-limit | missing-security-headers | cors-wildcard | xxe | insecure-deserialization | webview-js-bridge | pqc-readiness
 FLOW:  detect-stack→scope-scan→explore(Glob+Grep+Read)→AUDIT-report→confirm→remediate(CRIT-first,one-at-a-time)→harden
 GATE:  no-changes-before-confirm | one-vuln-at-a-time | test-proves-closed-before-advance
 SVR:   node | python | go | ruby | java | php | flutter | react | react-native | next.js
@@ -491,6 +491,20 @@ httpOnly.*false                 # Insecure Cookie — session cookie readable vi
 ```
 \u202[A-E]|\u206[6-9]          # Bidi control characters — visual/compiled mismatch (CVE-2021-42574)
 ```
+
+**PQC Readiness (Quantum-Vulnerable Crypto / Weak Key Size / PQC TLS Off)**
+```
+generateKeyPair(?:Sync)?\s*\(\s*['"](?:rsa|ec)['"]           # Node.js RSA/EC key generation — quantum-vulnerable
+(?:rsa|ecdsa)\.GenerateKey\s*\(                              # Go RSA/ECDSA key generation — quantum-vulnerable
+(?:RSAPrivateKey\.generate|ec\.generate_private_key)\s*\(    # Python RSA/EC key generation — quantum-vulnerable
+modulusLength\s*:\s*(?:1024|2048)\b                          # Weak RSA modulus (< 3072 bits)
+(?:namedCurve|curve)\s*[:=]\s*['"](?:secp256k1|prime256v1|secp384r1|P-256|P-384)['"]  # Legacy/quantum-vulnerable curve
+(?:SECP256K1|SECP256R1|SECP384R1)\s*\(                      # Python legacy/quantum-vulnerable curve
+tlsmlkem\s*=\s*0                                             # OpenSSL: PQC hybrid TLS explicitly disabled
+ssl_ecdh_curve\s+(?![^\n]*X25519MLKEM768)[^;\n]+             # TLS curve list omits X25519MLKEM768
+(?:CurvePreferences|ecdhCurve|cipherSuites|ciphers)\s*[:=](?![^\n]*X25519MLKEM768)[^\n]*  # TLS config without PQC hybrid
+```
+Rationale: NIST IR 8547 deprecates RSA/ECDSA/EdDSA after 2030 and disallows them by 2035; ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are the replacements. Prefer PQC hybrid key establishment (`X25519MLKEM768`) and ML-DSA signatures over new RSA/ECDSA deployments.
 
 **Dependency Audit**
 ```

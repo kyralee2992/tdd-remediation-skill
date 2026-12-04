@@ -6,6 +6,7 @@
  */
 
 const { toJson, toSarif, toText } = require('../../lib/reporter');
+const { aiToSarif } = require('../../lib/auditor');
 
 const REAL = {
   severity: 'HIGH', name: 'XSS', file: 'src/app.js', line: 10,
@@ -272,4 +273,25 @@ describe('toSarif — branch coverage', () => {
     const sarif = toSarif([finding]);
     expect(sarif.runs[0].results[0].message.text).toBe(REAL.name);
   });
+});
+
+// ── CWE maps — reporter and auditor must agree for PQC names ─────────────────
+
+describe('toSarif — PQC CWE mappings agree with auditor', () => {
+  const cases = [
+    ['Quantum-Vulnerable Crypto', 'CWE-327'],
+    ['Weak Key Size', 'CWE-326'],
+    ['PQC TLS Off', 'CWE-327'],
+  ];
+
+  for (const [name, cwe] of cases) {
+    test(`${name} maps to ${cwe} in both reporters`, () => {
+      const finding = { severity: 'HIGH', name, file: 'src/x.js', line: 1, snippet: '' };
+      const reportRule = toSarif([finding]).runs[0].tool.driver.rules.find(r => r.name === name);
+      const auditRule = aiToSarif({ findings: [finding] }).runs[0].tool.driver.rules.find(r => r.name === name);
+      expect(reportRule.relationships[0].target.id).toBe(cwe);
+      expect(auditRule.relationships[0].target.id).toBe(cwe);
+      expect(auditRule.relationships[0].target.id).toBe(reportRule.relationships[0].target.id);
+    });
+  }
 });

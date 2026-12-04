@@ -654,3 +654,118 @@ final context = SecurityContext()
   ..setTrustedCertificates('test/certs/ca.crt');
 final client = HttpClient(context: context);
 ```
+
+---
+
+### Quantum-Vulnerable Crypto (RSA/ECDSA Key Generation)
+
+**Root cause:** New key pairs are generated with RSA, ECDSA, or ECDH, all of which Shor's algorithm breaks on a cryptographically relevant quantum computer. NIST IR 8547 deprecates these after 2030 and disallows them by 2035.
+
+**Fix:** Use ML-KEM (FIPS 203) for key establishment and ML-DSA (FIPS 204) for signatures. For runtimes without built-in PQC, use a vetted library such as `@noble/post-quantum`.
+
+```javascript
+// BEFORE (vulnerable — quantum-breakable)
+const crypto = require('crypto');
+const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+
+// AFTER — ML-KEM key establishment (Node.js >= 24.7, OpenSSL >= 3.5)
+const kem = crypto.generateKeyPairSync('ml-kem-768');
+const { sharedKey, ciphertext } = crypto.encapsulate(kem.publicKey);
+const recovered = crypto.decapsulate(kem.privateKey, ciphertext);
+// Use `sharedKey` with a symmetric AEAD (AES-256-GCM or ChaCha20-Poly1305).
+
+// ML-DSA signatures (Node.js >= 24.6): generate once, sign/verify with null digest
+const sig = crypto.generateKeyPairSync('ml-dsa-65');
+const signature = crypto.sign(null, message, sig.privateKey);
+const ok = crypto.verify(null, message, sig.publicKey, signature);
+```
+
+```go
+// AFTER — Go 1.24+ built-in crypto/mlkem
+import "crypto/mlkem"
+
+dk, err := mlkem.GenerateKey768()
+if err != nil {
+    return err
+}
+sharedKey, ciphertext := dk.EncapsulationKey().Encapsulate()
+recovered, err := dk.Decapsulate(ciphertext)
+```
+
+```python
+# AFTER — Python cryptography >= 45
+from cryptography.hazmat.primitives.asymmetric import mlkem
+
+private_key = mlkem.MLKEM768PrivateKey.generate()
+shared_key, ciphertext = private_key.public_key().encapsulate()
+recovered = private_key.decapsulate(ciphertext)
+```
+
+**Install:** Node.js ≥ 24.7 (built-in) / Go ≥ 1.24 (built-in) / `pip install "cryptography>=45"` / `npm install @noble/post-quantum` for runtimes without built-in support.
+
+---
+
+### Weak Key Size
+
+**Root cause:** RSA moduli of 1024 or 2048 bits and legacy curves (`secp256k1`, `prime256v1`, `secp384r1`, P-256, P-384) are below current guidance and are all quantum-vulnerable.
+
+**Fix:** Migrate to ML-KEM/ML-DSA. If RSA must remain as an interim step, use at least a 3072-bit modulus and plan the PQC migration; do not deploy new 2048-bit keys.
+
+```javascript
+// BEFORE (vulnerable)
+crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+
+// AFTER (interim) — 3072-bit RSA only until ML-KEM/ML-DSA migration lands
+crypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
+
+// PREFERRED — PQC
+crypto.generateKeyPairSync('ml-kem-768');
+```
+
+```go
+// BEFORE: rsa.GenerateKey(rand.Reader, 2048)
+// AFTER (interim): rsa.GenerateKey(rand.Reader, 3072)
+// PREFERRED: mlkem.GenerateKey768() from crypto/mlkem
+```
+
+```python
+# BEFORE: rsa.generate_private_key(public_exponent=65537, key_size=2048)
+# AFTER (interim): rsa.generate_private_key(public_exponent=65537, key_size=3072)
+```
+
+**Install:** No new dependency when using built-in PQC (`node:crypto`, `crypto/mlkem`, `cryptography>=45`).
+
+---
+
+### PQC TLS Off (Hybrid Key Exchange Disabled)
+
+**Root cause:** TLS is pinned to a legacy curve list (or PQC is explicitly disabled with `tlsmlkem=0`), so the connection never negotiates the `X25519MLKEM768` hybrid and remains exposed to harvest-now-decrypt-later attacks.
+
+**Fix:** Stop overriding the curve list. Where an explicit list is required, put `X25519MLKEM768` first and keep the classical curve only as a fallback. Requires OpenSSL ≥ 3.5, Go ≥ 1.24, or Node.js built against OpenSSL ≥ 3.5.
+
+```javascript
+// BEFORE (vulnerable)
+const agent = new https.Agent({ ecdhCurve: 'prime256v1' }); // ❌ no PQC hybrid
+
+// AFTER — let the runtime default (includes X25519MLKEM768 on OpenSSL >= 3.5)
+const agent = new https.Agent();
+// If an explicit list is required, order the hybrid first:
+const pinned = new https.Agent({ ecdhCurve: 'X25519MLKEM768:X25519:P-256' });
+```
+
+```go
+// BEFORE: cfg.CurvePreferences = []tls.CurveID{tls.CurveP256}
+// AFTER — Go 1.24 enables X25519MLKEM768 by default; don't override.
+// If overriding, keep the hybrid first:
+cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256}
+```
+
+```nginx
+# nginx with OpenSSL >= 3.5
+ssl_ecdh_curve X25519MLKEM768:X25519:P-256;
+# Remove any `tlsmlkem=0` (or equivalent) from ssl_conf_command.
+```
+
+**Install:** Upgrade to OpenSSL ≥ 3.5 (or Go ≥ 1.24 / Node.js ≥ 24 with OpenSSL 3.5). No application dependency required.
+
