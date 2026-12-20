@@ -160,7 +160,7 @@ describe('Zero-dep StateGraph & 3-Role Managed TDD Pipeline', () => {
       });
 
       expect(report.summary.CRITICAL).toBe(1);
-      expect(report.remediations).toEqual([{
+      expect(report.remediations).toMatchObject([{
         file: 'db.js',
         testFile: 'test/security/tdd-sqli-db.test.js',
         name: 'SQL Injection',
@@ -248,7 +248,7 @@ describe('Zero-dep StateGraph & 3-Role Managed TDD Pipeline', () => {
         fetchImpl: mockFetch,
       });
 
-      expect(report.remediations).toEqual([{
+      expect(report.remediations).toMatchObject([{
         file: 'db.js',
         name: 'SQL Injection',
         status: 'rolled-back',
@@ -421,7 +421,7 @@ describe('Zero-dep StateGraph & 3-Role Managed TDD Pipeline', () => {
       });
 
       expect(greenCalls).toBe(2);
-      expect(report.remediations).toEqual([{
+      expect(report.remediations).toMatchObject([{
         file: 'db.js',
         name: 'SQL Injection',
         status: 'rolled-back',
@@ -548,7 +548,7 @@ describe('Zero-dep StateGraph & 3-Role Managed TDD Pipeline', () => {
       expect(lastGreenFeedback).toContain('Prior failed attempts (do NOT repeat any of these failed approaches):');
       expect(lastGreenFeedback).toContain('Patch tried:');
       expect(lastGreenFeedback).toContain("'attempt-' + 1");
-      expect(report.remediations).toEqual([{
+      expect(report.remediations).toMatchObject([{
         file: 'db.js',
         testFile: 'test/security/tdd-sqli-db.test.js',
         name: 'SQL Injection',

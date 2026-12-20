@@ -11,5 +11,8 @@
     "search_files",
     "write_file",
     "run_tests"
-  ]
+  ],
+  "escalateAfterFailedAttempts": 1,
+  "escalationModel": null,
+  "suiteTimeoutMs": 300000
 }

@@ -168,6 +168,9 @@ if (isAI) {
   const maxAttempts = maxAttIdx !== -1 && args[maxAttIdx + 1] ? Number(args[maxAttIdx + 1]) : null;
   const greenModIdx = args.indexOf('--green-model');
   const greenModel = greenModIdx !== -1 && args[greenModIdx + 1] ? args[greenModIdx + 1] : null;
+  const escModIdx = args.indexOf('--escalation-model');
+  const escalationModel = escModIdx !== -1 && args[escModIdx + 1] ? args[escModIdx + 1] : null;
+  const noRegressionGate = args.includes('--no-regression-gate');
   const noTui = args.includes('--no-tui');
   const writesEnabled = allowWrites || depth === 'tier-4';
   const noPatterns = args.includes('--no-patterns');
@@ -207,6 +210,8 @@ if (isAI) {
         maxRemediations,
         ...(maxAttempts ? { maxAttempts } : {}),
         ...(greenModel ? { greenModel } : {}),
+        ...(escalationModel ? { escalationModel } : {}),
+        ...(noRegressionGate ? { regressionGate: false } : {}),
         noTui,
       });
 

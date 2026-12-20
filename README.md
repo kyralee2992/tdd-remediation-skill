@@ -49,6 +49,8 @@ npx @lhi/tdd-audit --ai --preset ollama --model gemma3:27b --allow-writes
 
 Anthropic, OpenAI, and Gemini also work via `--provider anthropic|openai|gemini` or `.tdd-audit.json`.
 
+Writes are crash-safe: originals are journaled under `.tdd-audit/`, so Ctrl-C, errors or a killed process never leave a half-patched file. Each GREEN patch must also keep your existing test suite green (`--no-regression-gate` to skip), and `--escalation-model <name>` routes retries and known-hard finding classes to a stronger model. See [Managed pipeline safeguards](docs/ai-remediation.md#managed-pipeline-safeguards).
+
 ## Agent skill and MCP server
 
 Install the `/tdd-audit` skill (including any evolved rules from `harness/prompts/`) and security test boilerplate into a repository:

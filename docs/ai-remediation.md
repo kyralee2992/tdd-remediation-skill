@@ -197,6 +197,64 @@ See [REST API](rest-api.md) for the full endpoint reference.
 
 ---
 
+## Managed pipeline safeguards
+
+The default `--ai --allow-writes` pipeline (Triager, Red Author, Green Patcher) writes into your working tree, so four layers keep those writes safe and honest.
+
+### Crash-safe writes
+
+Before any test or patch touches a file, the original bytes are copied to `.tdd-audit/inflight/` and recorded in `journal.json`. That journal, not the in-memory graph, decides what gets undone:
+
+- **Ctrl-C or SIGTERM** restores every unsettled file and deletes any Red test the run created, then exits.
+- **A thrown error** mid-finding restores the same way before the error is reported.
+- **A killed process** (power loss, `kill -9`) leaves the journal behind. The next `--allow-writes` run restores those files first and lists them under `verification.recoveredFromInterruptedRun`.
+- **A live run holds a lease.** A second run against the same project refuses to start while the first PID is alive.
+
+An entry is cleared the moment its finding settles, so a verified fix is never reverted by recovery. The `.tdd-audit/` folder ignores itself through its own `.gitignore`. The Red Author is also blocked from writing to any test path that already exists in your project.
+
+### Regression gate
+
+Passing the Red test proves the patch satisfies the model's own idea of the bug. It says nothing about the rest of your code. When there is something to patch, the pipeline runs your suite once before any write (`npm test` when `package.json` has a real test script, otherwise jest, vitest, mocha, pytest, `go test ./...` or `deno test`):
+
+- **Green at baseline:** every GREEN patch must also keep the suite green. A patch that breaks it counts as a failed attempt, and the suite output is fed back to the Green Patcher.
+- **Already failing or no suite:** the gate turns itself off and says why, since new failures can't be told apart from old ones.
+
+After GREEN, the deterministic scanner rules are re-run on the patched file. If a rule that fired near the finding still fires as often as before, the fix is kept but marked `fixed-needs-review`. This check flags for a human. It does not reject.
+
+Turn the gate off with `--no-regression-gate` or `"rollbackOnRegression": false` in `harness/policy.json`. `suiteTimeoutMs` (default 300000) bounds each suite run.
+
+### Failure memory per role
+
+Failure cases in tdd-patterns record their outcome. The Red Author now sees past `unproven-red` cases for the class (tests that could not be made to fail), and the Green Patcher sees past `rolled-back` cases. Rolled-back cases also store a `## Failed Approaches` section listing each patch tried and why it failed, so the next run is told what not to repeat.
+
+### Difficulty escalation
+
+Give the pipeline a stronger model and it routes hard work to it:
+
+```bash
+npx @lhi/tdd-audit --ai --preset grok --allow-writes --escalation-model grok-4.5
+```
+
+A role switches to the escalation model when it has already failed `escalateAfterFailedAttempts` times on the current finding (default 1), or from the first attempt when tdd-patterns holds a past failure for that role and class. The rule is deterministic on purpose: it uses observed failures, never a model's own confidence. Escalations are printed and listed in the envelope under `escalations`. Set `escalationModel` in `harness/policy.json` to make it the default.
+
+### Envelope additions
+
+```json
+{
+  "remediations": [
+    { "file": "db.js", "name": "SQL Injection", "status": "fixed", "attempts": 2,
+      "verification": { "redTest": "passed", "suite": "passed", "staticResidual": [] } }
+  ],
+  "verification": {
+    "regressionGate": { "enforced": true, "reason": "npm test green at baseline" },
+    "recoveredFromInterruptedRun": []
+  },
+  "escalations": [{ "role": "green", "finding": "SQL Injection", "file": "db.js", "model": "grok-4.5", "reason": "1 failed green attempt(s)" }]
+}
+```
+
+---
+
 ## Output envelope
 
 All structured output (`--format json` or via REST API) returns the same envelope shape regardless of tier:
