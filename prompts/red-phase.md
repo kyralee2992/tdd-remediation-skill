@@ -9,19 +9,19 @@ last_audited: "2026-03-22"
 audit_status: safe
 ---
 
-# TDD Remediation: The Exploit (Red Phase)
+# TDD Remediation: Security Regression Test (Red Phase)
 
-Before changing a single line of the vulnerable code, you must write a test that successfully executes the exploit. If the test cannot break the app, the vulnerability isn't properly isolated.
+Before changing a single line of the vulnerable code, write a defensive regression test that reproduces the unsafe behavior on malformed or untrusted input. If the test passes on the unpatched code, the defect is not isolated yet.
 
 ## Action
-Write an integration or unit test that actively attempts the breach.
+Write an integration or unit test that verifies the security boundary rejects or neutralizes untrusted input.
 
 ## Protocol
-The test must fail **your security requirements**, not just produce a 500 Server Error because the app crashed.
-In testing frameworks, this usually means writing an assertion that expects a secure block (e.g., `expect(response.status).toBe(403)` or `expect(payload).toBeSanitized()`), but currently receives a `200 OK` or un-sanitized reflection.
+The test must assert **your target security invariant**, not merely trigger an unrelated crash.
+In testing frameworks, this means asserting the expected safe behavior (e.g., `expect(response.status).toBe(403)` or `expect(output).toBeSanitized()`), which fails against the unpatched code (`200 OK` or unsanitized output).
 
 ## Goal
-Establish a measurable baseline. You now have a weaponized test case.
+Establish a deterministic Red baseline test that fails before remediation and passes after remediation.
 
 ---
 

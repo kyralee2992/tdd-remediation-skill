@@ -1,0 +1,40 @@
+name: '@lhi/tdd-audit Security & CBOM Gate'
+description: 'Read-only security & PQC CBOM scan on the current branch. Never opens issues or unsolicited PRs.'
+inputs:
+  fail-on:
+    description: 'Fail the workflow if findings meet or exceed severity (critical, high, medium, low, or none).'
+    required: false
+    default: 'high'
+  upload-sarif:
+    description: 'Upload SARIF 2.1.0 results to GitHub Code Scanning.'
+    required: false
+    default: 'true'
+  cbom-output:
+    description: 'Optional file path to write CycloneDX 1.5 CBOM JSON.'
+    required: false
+    default: 'tdd-audit-cbom.json'
+runs:
+  using: 'composite'
+  steps:
+    - name: Run read-only SARIF scan
+      shell: bash
+      run: npx --yes @lhi/tdd-audit scan --format sarif > tdd-audit.sarif
+
+    - name: Generate CycloneDX CBOM
+      shell: bash
+      env:
+        CBOM_OUTPUT: ${{ inputs.cbom-output }}
+      run: npx --yes @lhi/tdd-audit scan --format cbom > "$CBOM_OUTPUT"
+
+    - name: Upload SARIF to GitHub Security tab
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: tdd-audit.sarif
+
+    - name: Enforce severity gate
+      if: inputs.fail-on != 'none'
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: npx --yes @lhi/tdd-audit scan --fail-on "$FAIL_ON"

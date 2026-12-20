@@ -549,14 +549,15 @@ describe('printFindings', () => {
     expect(allArgs).toContain('Likely intentional');
   });
 
-  test('includes severity icons in output', () => {
+  test('includes aligned severity badges in output', () => {
     const findings = [
       { severity: 'CRITICAL', name: 'SQL Injection', file: 'db.js', line: 1,
         snippet: 'SELECT * FROM ...', inTestFile: false, likelyFalsePositive: false },
     ];
     printFindings(findings);
     const allArgs = consoleSpy.mock.calls.map(c => c[0]).join('\n');
-    expect(allArgs).toContain('🔴');
+    expect(allArgs).toContain('CRITICAL  SQL Injection');
+    expect(allArgs).toContain('db.js:1');
   });
 });
 

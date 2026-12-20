@@ -20,27 +20,51 @@ const isClaude   = args.includes('--claude');
 const withHooks  = args.includes('--with-hooks');
 const skipScan   = args.includes('--skip-scan');
 const isServe    = args[0] === 'serve';
+const isScan     = args[0] === 'scan' || args.includes('--scan');
+const isDemo     = args[0] === 'demo' || args.includes('--demo');
+const isMcp      = args[0] === 'mcp';
 const isAI       = args.includes('--ai');
 const allowWrites = args.includes('--allow-writes');
 const isVerbose  = args.includes('--verbose');
 
+const failOnIdx = args.indexOf('--fail-on');
+const failOn    = failOnIdx !== -1 && args[failOnIdx + 1] ? args[failOnIdx + 1].toUpperCase() : null;
+
 // --depth tier-1|tier-2|tier-3|tier-4  (output depth for --ai --json mode)
-// tier-4 also auto-enables --allow-writes
+// --allow-writes defaults depth to tier-4 when --depth is not explicitly set
 const depthIdx = args.indexOf('--depth');
-const depth    = depthIdx !== -1 ? args[depthIdx + 1] : 'tier-1';
+const depth    = depthIdx !== -1 ? args[depthIdx + 1] : (allowWrites ? 'tier-4' : 'tier-1');
 
 // --json or --format json → structured JSON output
 // --format sarif          → SARIF 2.1.0 output
+// --format cbom           → CycloneDX CBOM output
 const formatIdx = args.indexOf('--format');
 const formatArg = formatIdx !== -1 ? args[formatIdx + 1] : null;
 const outputFormat = args.includes('--json') ? 'json'
   : formatArg === 'sarif' ? 'sarif'
+  : formatArg === 'cbom'  ? 'cbom'
   : formatArg === 'json'  ? 'json'
   : 'text';
 
-const agentBaseDir = isLocal ? process.cwd() : os.homedir();
+function resolveTargetDir(cliArgs) {
+  const flagIdx = cliArgs.indexOf('--dir') !== -1 ? cliArgs.indexOf('--dir') : cliArgs.indexOf('--target');
+  let raw = flagIdx !== -1 ? cliArgs[flagIdx + 1] : null;
+  if (!raw && cliArgs[0] === 'scan' && cliArgs[1] && !cliArgs[1].startsWith('-')) {
+    raw = cliArgs[1];
+  }
+  if (!raw) return process.cwd();
+  const expanded = raw.replace(/^~(?=\/|$)/, os.homedir());
+  const resolved = path.resolve(expanded);
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    console.error(`❌ Target directory not found: ${resolved}`);
+    process.exit(1);
+  }
+  return resolved;
+}
+
+const projectDir = resolveTargetDir(args);
+const agentBaseDir = isLocal ? projectDir : os.homedir();
 const agentDirName = isClaude ? '.claude' : '.agents';
-const projectDir = process.cwd();
 const config = loadConfig(projectDir, parseCliOverrides(args));
 
 const targetSkillDir = path.join(agentBaseDir, agentDirName, 'skills', 'tdd-remediation');
@@ -71,6 +95,59 @@ if (args[0] === 'init') {
   process.exit(0);
 }
 
+// ─── MCP Server mode early exit (stdio JSON-RPC 2.0) ──────────────────────────
+
+if (isMcp) {
+  require('./lib/mcp').startMcpServer(projectDir);
+  return;
+}
+
+// ─── Demo mode early exit (60s sandbox, never touches current repo) ───────────
+
+if (isDemo) {
+  require('./lib/demo').runDemo();
+  process.exit(0);
+}
+
+// ─── Read-only Scan mode early exit (zero repo mutations) ─────────────────────
+
+if (isScan) {
+  const { toJson, toSarif, toCbom } = require('./lib/reporter');
+  const findings = quickScan(projectDir, config.ignore);
+
+  if (outputFormat === 'json') {
+    console.log(JSON.stringify(toJson(findings, [], config), null, 2));
+  } else if (outputFormat === 'sarif') {
+    console.log(JSON.stringify(toSarif(findings, projectDir, config), null, 2));
+  } else if (outputFormat === 'cbom') {
+    console.log(JSON.stringify(toCbom(findings, projectDir, config), null, 2));
+  } else {
+    const { renderBanner } = require('./lib/cli-ui');
+    const { version } = require('./package.json');
+    console.log('\n' + renderBanner({
+      title: 'TDD-AUDIT SCAN',
+      version,
+      subtitle: 'Read-Only Security & PQC Static Audit',
+      fields: [[['Target', path.basename(path.resolve(projectDir))], ['Findings', findings.length]]],
+    }));
+    const cbom = toCbom(findings, projectDir, config);
+    printFindings(findings);
+    const pqcStatus = cbom.pqcSummary.pqcReady
+      ? '✅ PQC Ready (0 quantum-vulnerable/weak crypto findings)'
+      : `⚠️  CBOM: ${cbom.pqcSummary.quantumVulnerableCount} quantum-vulnerable, ${cbom.pqcSummary.weakCryptoCount} weak crypto finding(s)`;
+    console.log(`   ${pqcStatus}\n`);
+  }
+
+  if (failOn) {
+    const rank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+    const threshold = rank[failOn] || 3;
+    const real = findings.filter(f => !f.likelyFalsePositive && !f.inTestFile);
+    const tripped = real.some(f => (rank[f.severity] || 0) >= threshold);
+    if (tripped) process.exit(1);
+  }
+  process.exit(0);
+}
+
 // ─── Serve mode early exit ────────────────────────────────────────────────────
 
 if (isServe) {
@@ -84,20 +161,56 @@ if (isServe) {
 //           [--base-url https://...] [--config .tdd-audit.json] [--verbose]
 
 if (isAI) {
-  const { runAudit } = require('./lib/auditor');
-  runAudit({
-    projectDir,
-    packageDir: __dirname,
-    provider:   config.provider,
-    apiKey:     config.apiKey,
-    model:      config.model,
-    baseUrl:    config.baseUrl,
-    outputFormat,
-    depth,
-    // tier-4 auto-enables writes; explicit --allow-writes also works
-    allowWrites: allowWrites || depth === 'tier-4',
-    verbose:    isVerbose,
-  }).catch(err => {
+  const useLegacyLoop = args.includes('--legacy-loop');
+  const maxRemIdx = args.indexOf('--max-remediations');
+  const maxRemediations = maxRemIdx !== -1 && args[maxRemIdx + 1] ? Number(args[maxRemIdx + 1]) : 5;
+  const maxAttIdx = args.indexOf('--max-attempts');
+  const maxAttempts = maxAttIdx !== -1 && args[maxAttIdx + 1] ? Number(args[maxAttIdx + 1]) : null;
+  const greenModIdx = args.indexOf('--green-model');
+  const greenModel = greenModIdx !== -1 && args[greenModIdx + 1] ? args[greenModIdx + 1] : null;
+  const noTui = args.includes('--no-tui');
+  const writesEnabled = allowWrites || depth === 'tier-4';
+  const noPatterns = args.includes('--no-patterns');
+  const patDirIdx = args.indexOf('--patterns-dir');
+  const { resolvePatternsDir } = require('./lib/pattern-writer');
+  const resolvedPatternsDir = resolvePatternsDir({
+    noPatterns,
+    patternsDirArg: patDirIdx !== -1 && args[patDirIdx + 1] ? args[patDirIdx + 1] : null,
+    writesEnabled,
+  });
+
+  const runnerPromise = useLegacyLoop
+    ? require('./lib/auditor').runAudit({
+        projectDir,
+        packageDir: __dirname,
+        provider:   config.provider,
+        apiKey:     config.apiKey,
+        model:      config.model,
+        baseUrl:    config.baseUrl,
+        ignore:     config.ignore,
+        outputFormat,
+        depth,
+        allowWrites: writesEnabled,
+        verbose:    isVerbose,
+      })
+    : require('./lib/pipeline').runManagedPipeline({
+        projectDir,
+        packageDir: __dirname,
+        patternsDir: resolvedPatternsDir,
+        provider:   config.provider,
+        apiKey:     config.apiKey,
+        model:      config.model,
+        baseUrl:    config.baseUrl,
+        ignore:     config.ignore,
+        outputFormat,
+        allowWrites: writesEnabled,
+        maxRemediations,
+        ...(maxAttempts ? { maxAttempts } : {}),
+        ...(greenModel ? { greenModel } : {}),
+        noTui,
+      });
+
+  runnerPromise.catch(err => {
     console.error(`\n❌ AI Audit failed: ${err.message}`);
     process.exit(1);
   });
@@ -114,7 +227,21 @@ if (!fs.existsSync(targetSkillDir)) fs.mkdirSync(targetSkillDir, { recursive: tr
 for (const item of ['SKILL.md', 'prompts', 'templates']) {
   const src = path.join(__dirname, item);
   const dest = path.join(targetSkillDir, item);
-  if (fs.existsSync(src)) fs.cpSync(src, dest, { recursive: true });
+  if (fs.existsSync(src)) {
+    fs.cpSync(src, dest, {
+      recursive: true,
+      filter: (s) => !s.endsWith(`${path.sep}demo-repo`) && !s.includes(`${path.sep}demo-repo${path.sep}`),
+    });
+  }
+}
+
+// Overlay any champion rules from harness/prompts/ (when present) onto installed prompts
+const { readPromptWithHarness } = require('./lib/auditor');
+for (const promptName of ['red-phase.md', 'green-phase.md']) {
+  const mergedPrompt = readPromptWithHarness(__dirname, promptName);
+  if (mergedPrompt) {
+    fs.writeFileSync(path.join(targetSkillDir, 'prompts', promptName), mergedPrompt, 'utf8');
+  }
 }
 
 // ─── Scaffold Security Test Boilerplate ───────────────────────────────────────

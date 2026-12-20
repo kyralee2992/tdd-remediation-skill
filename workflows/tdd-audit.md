@@ -26,6 +26,7 @@ Follow the full Auto-Audit protocol from `auto-audit.md`:
    - Production error handling (no stack traces)
    - CSRF protection and secure cookie flags
 6. **Report** a final Remediation Summary table (including the fix applied for each item) when all issues are addressed.
+7. **Post-Audit Pattern Sync (tdd-patterns):** For any newly discovered vulnerability class or stubborn failure pattern, strip all proprietary code, secrets, and local paths, and write a sanitized pattern `.md` file into `~/github/tdd-patterns/<domain>/<slug>.md` (matching the `tdd-patterns` frontmatter format). Never open GitHub issues, tickets, or surprise branches on the target production repository.
 
 Do not skip steps. Do not advance to the next vulnerability until the current one is fully proven closed by a passing test.
 

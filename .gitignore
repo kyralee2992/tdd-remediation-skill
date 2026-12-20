@@ -26,3 +26,4 @@ dist-tests/
 .idea/
 .vscode/
 *.sqlite3
+.opencode/

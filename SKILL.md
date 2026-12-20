@@ -95,6 +95,18 @@ If addressing a single vulnerability manually, invoke the context from the appro
 A boilerplate test has been added to the project at `__tests__/security/sample.exploit.test.js`.
 
 ---
+## MCP Server & Local Training Data (Approval-Gated)
+
+Run `tdd-audit` as a stdio MCP server (`node index.js --mcp`) to expose deterministic security and training-store tools:
+- `tdd_scan` / `tdd_cbom`: read-only vulnerability and PQC/CBOM scan.
+- `tdd_verify_fix`: integrity + post-patch scan check.
+- `tdd_query_patterns`: look up prior verified fixes and known failed approaches in `~/.tdd-audit/training.jsonl` before patching.
+- `tdd_set_training_consent`: save or revoke user approval in `~/.tdd-audit/consent.json`.
+- `tdd_record_pattern`: save or update a sanitized pattern in `~/.tdd-audit/training.jsonl` (refuses to write unless `consent.approved === true`).
+
+**Mandatory approval rule:** Before calling `tdd_record_pattern` when `consent.approved` is not `true` (or if `tdd_record_pattern` returns `needsApproval: true`), ask the user explicitly whether they approve saving sanitized vulnerability and fix patterns to `~/.tdd-audit/training.jsonl`, then call `tdd_set_training_consent` with their answer. Never store training data without explicit approval.
+
+---
 ## CI/CD Integration Guide
 
 To ensure vulnerabilities do not re-enter the main branch, add a strict security testing step to your CI pipeline (e.g., GitHub Actions, GitLab CI).
