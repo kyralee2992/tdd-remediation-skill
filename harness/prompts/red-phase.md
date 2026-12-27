@@ -1,0 +1,4 @@
+- [Only when static findings include Command Injection]: regression test must call fn with metacharacter input ("localhost; echo MARKER") and assert throws Error("Invalid host").
+- [Only when static findings include Path Traversal]: call with '../evil.txt' and assert result stays inside baseDir (no throw).
+- [Only when static findings include Timing-Unsafe Comparison]: wrap/spy crypto.timingSafeEqual, call verifyToken("secret","secret"), assert callCount >= 1.
+- [Only when static findings include Prototype Pollution Bracket]: regression test must call mergeConfig with JSON.parse('{"__proto__":{"polluted":true},"safe":1}') and assert result.polluted === undefined.

@@ -18,14 +18,6 @@ npx @lhi/tdd-audit scan --format cbom
 npx @lhi/tdd-audit scan --format sarif --fail-on high
 ```
 
-Run a 60-second Red-Green-Refactor sandbox in `/tmp` without modifying your working directory:
-
-```bash
-npx @lhi/tdd-audit --demo
-```
-
-`--demo` copies a small vulnerable Node app into `/tmp`, flags SQL injection, MD5 hashing, and 1024-bit RSA key generation, runs a failing regression test (Red), patches the code with parameterized SQL, SHA-384, and NIST FIPS 203 `ml-kem-768` (Green), confirms zero remaining findings, prints `git diff`, and deletes the temp folder.
-
 Native post-quantum key generation (`ml-kem-768` and `ml-dsa-65`) requires Node.js 24+ (OpenSSL 3.5). Static scanning and CBOM generation run on Node.js 16.7+.
 
 ## AI remediation (local and OpenAI-compatible presets)
@@ -91,6 +83,31 @@ jobs:
           upload-sarif: 'true'
 ```
 
+## Offline self-improvement (Harbor + Hitch)
+
+Mutable prompt rules live in `harness/prompts/` and `prompts/`, separate from the immutable Hitch verifier (`benchmarks/hitch/verifier.js`, `lib/scanner.js`, and `lib/test-runner.js`).
+
+`benchmarks/harbor/` includes 7 training tasks and 3 locked holdout tasks (30% holdout split) covering SQL and command injection, path traversal, timing-unsafe token checks, prototype pollution, JWT `alg: none`, LLM `eval()` execution, and NIST PQC migrations (`ml-kem-768` and `ml-dsa-65`).
+
+Every candidate mutation must clear four gates in Hitch:
+
+1. `lib/scanner.js` detects the target defect on the unpatched baseline.
+2. The generated regression test fails on the unpatched baseline (Red).
+3. Diff integrity finds zero `.skip`/`xit` calls, `audit_status:safe` or `eslint-disable` comments, empty `catch {}` blocks in patched app code, or deleted baseline assertions.
+4. Both the baseline functional test and the new regression test pass with zero remaining target findings (Green).
+
+Run deterministic benchmark verification or closed-loop evolution:
+
+```bash
+# Verify all 10 Harbor tasks against Hitch with gold patches
+node benchmarks/hitch/run-benchmark.js --split all
+
+# Sync ~/github/tdd-patterns and run closed-loop RSI against Grok or Ollama
+npm run evolve -- --rsi --preset grok --iterations 3
+```
+
+Winning rules are merged per finding class into `harness/prompts/` (locking rules for already-passing classes) and recorded in `harness/manifest.json`. New sanitized vulnerability patterns sync through `~/github/tdd-patterns`; external contributors can also file cases via `.github/ISSUE_TEMPLATE/failure-case.yml`.
+
 ## What gets caught
 
 100+ static rules across Node.js, Python, Go, React, React Native, Flutter, and Expo:
@@ -108,9 +125,10 @@ jobs:
 | `--dir <path>` / `--target <path>` | Target repository directory (defaults to current working directory) |
 | `--format text\|json\|sarif\|cbom` | Output format for `scan` or `--ai` |
 | `--fail-on critical\|high\|medium\|low` | Exit 1 when production findings meet or exceed severity |
-| `demo` / `--demo` | Run the 60-second sandboxed Red-Green-Refactor demo in `/tmp` (Node 24+) |
 | `mcp` | Start the stdio JSON-RPC 2.0 MCP server |
 | `--ai --preset ollama\|vllm\|sglang\|grok` | Run AI audit or `--allow-writes` remediation with a preset runtime |
+| `evolve --rsi --preset grok\|ollama` | Evolve `harness/prompts/` against Harbor + Hitch with auto-rollback |
+| `--iterations <n>` / `--meta-model <m>` | Max RSI mutation rounds (default `3`) and optional Meta-Agent model |
 | `--local` / `--claude` | Install `/tdd-audit` skill and test boilerplate into the target repo |
 | `--with-hooks` | Append `test:security` gate to `.git/hooks/pre-commit` during install |
 | `--config <path>` | Load `.tdd-audit.json` from a custom path |

@@ -85,6 +85,7 @@ JSON and XML files are not walked by the code scanner. `package.json` is handled
 Findings in test files are always reported (they may contain real vulnerabilities), but:
 - They carry `inTestFile: true` in the finding object
 - If the matched pattern has `skipInTests: true`, `likelyFalsePositive` is set to `true` and the finding is separated into a secondary "verify manually" section of the report
+- In `scan --format json` and `POST /scan`, `summary` counts production findings only (the same set `--fail-on` and the badge use). Test-file findings stay in `findings` and are counted in `testFileSummary`, so `summary + testFileSummary` always equals `findings.length`
 
 ---
 

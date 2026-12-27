@@ -1,0 +1,19 @@
+{
+  "name": "tdd-audit",
+  "displayName": "TDD Audit",
+  "version": "1.23.4",
+  "description": "Security audit and Red-Green-Refactor remediation: exploit test first, minimal patch, full-suite regression check. Includes the /tdd-audit skill and an MCP server with tdd_scan, tdd_cbom and tdd_verify_fix.",
+  "author": {
+    "name": "Lem Canady",
+    "url": "https://github.com/lcanady"
+  },
+  "repository": "https://github.com/kyralee2992/tdd-remediation-skill",
+  "license": "MIT",
+  "keywords": ["security", "tdd", "audit", "remediation", "owasp", "pqc", "cbom"],
+  "mcpServers": {
+    "tdd-audit": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/index.js", "mcp", "--dir", "${CLAUDE_PROJECT_DIR}"]
+    }
+  }
+}

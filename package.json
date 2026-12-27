@@ -25,7 +25,8 @@
     "test:unit": "jest --testPathPatterns=__tests__/unit --forceExit --coverage",
     "test:security": "jest --testPathPatterns=__tests__/security --forceExit",
     "test:e2e": "jest --testPathPatterns=__tests__/e2e --forceExit",
-    "test:smoke": "node index.js --local --skip-scan && echo 'Smoke test passed'"
+    "test:smoke": "node index.js --local --skip-scan && echo 'Smoke test passed'",
+    "evolve": "node index.js evolve"
   },
   "keywords": [
     "security",

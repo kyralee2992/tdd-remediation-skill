@@ -1,0 +1,16 @@
+{
+  "name": "tdd-audit",
+  "description": "Local marketplace for the tdd-audit security remediation toolkit.",
+  "owner": {
+    "name": "Lem Canady",
+    "url": "https://github.com/lcanady"
+  },
+  "plugins": [
+    {
+      "name": "tdd-audit",
+      "source": "./",
+      "description": "Security audit and Red-Green-Refactor remediation with exploit tests, a regression gate, and a scan/CBOM MCP server.",
+      "version": "1.23.4"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Harbor Failure Case
+description: Submit an anonymized vulnerability or PQC migration pattern where @lhi/tdd-audit failed so it can be added to the Harbor benchmark pack.
+title: '[Harbor]: '
+labels: ['harbor-benchmark', 'curriculum']
+body:
+  - type: markdown
+    attributes:
+      value: Strip all proprietary code, internal hostnames, and secrets before submitting.
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - owasp
+        - pqc
+        - legacy
+        - ai-security
+    validations:
+      required: true
+  - type: input
+    id: target-finding
+    attributes:
+      label: Target scanner finding or CWE
+      placeholder: e.g. Quantum-Vulnerable Crypto (CWE-327)
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Minimal vulnerable baseline snippet
+      description: Smallest file(s) that reproduce the issue.
+      render: javascript
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: What went wrong during Red-Green remediation
+      description: Did the Red test fail to trigger, did the Green patch break existing tests, or did the scanner still flag the code?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected minimal fix (optional)
+      render: javascript

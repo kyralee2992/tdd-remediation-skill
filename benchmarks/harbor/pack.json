@@ -1,0 +1,22 @@
+{
+  "name": "harbor-v1",
+  "version": "1.0.0",
+  "description": "Reproducible TDD security & PQC remediation benchmark pack for @lhi/tdd-audit + rsi-gear/gear",
+  "holdoutRatio": 0.3,
+  "splits": {
+    "train": [
+      "train/01-sqli-parameterized",
+      "train/02-cmd-injection-exec",
+      "train/03-weak-crypto-md5",
+      "train/04-pqc-rsa-1024-migration",
+      "train/05-path-traversal-fs",
+      "train/06-timing-unsafe-token",
+      "train/07-prototype-pollution-merge"
+    ],
+    "holdout": [
+      "holdout/01-pqc-ecdsa-p256-migration",
+      "holdout/02-jwt-alg-none",
+      "holdout/03-llm-output-eval"
+    ]
+  }
+}

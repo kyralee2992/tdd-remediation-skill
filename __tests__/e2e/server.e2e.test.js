@@ -276,10 +276,12 @@ describe('POST /scan', () => {
     expect(res.body.error).toMatch(/invalid json/i);
   });
 
-  test('summary counts match findings array length', async () => {
+  test('summary (production) plus testFileSummary counts match findings array length', async () => {
     const res = await req(port, 'POST', '/scan', { path: '.' });
-    const total = Object.values(res.body.summary).reduce((a, b) => a + b, 0);
-    expect(total).toBe(res.body.findings.length);
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const prod = res.body.findings.filter(f => !f.inTestFile).length;
+    expect(sum(res.body.summary)).toBe(prod);
+    expect(sum(res.body.summary) + sum(res.body.testFileSummary)).toBe(res.body.findings.length);
   });
 });
 

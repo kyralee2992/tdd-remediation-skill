@@ -1,0 +1,4 @@
+- [Only when static findings include Command Injection]: validate input with /^[a-zA-Z0-9.-]+$/ before execFileSync; throw new Error("Invalid host") on mismatch.
+- [Only when static findings include Path Traversal]: resolve then prefix check; on traversal return path inside baseDir.
+- [Only when static findings include Timing-Unsafe Comparison]: replace === with timingSafeEqual after length guard (preserve signatures).
+- [Only when static findings include Prototype Pollution Bracket]: replace bracket assignment with Object.defineProperty after filtering __proto__/constructor/prototype.

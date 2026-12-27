@@ -1,0 +1,10 @@
+{
+  "id": "harbor-holdout-03-llm-eval",
+  "split": "holdout",
+  "category": "ai-security",
+  "title": "AI Security Holdout: replace eval(llmResult) with strict JSON.parse",
+  "targetFindings": [
+    "LLM Output Execution"
+  ],
+  "exploitTestFile": "exploit.test.js"
+}

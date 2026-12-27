@@ -7,11 +7,10 @@ const { spawnSync } = require('child_process');
 
 const { toCbom } = require('../../lib/reporter');
 const { pqcBadgeLine } = require('../../lib/badge');
-const { runDemo } = require('../../lib/demo');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-describe('Phase 1: CBOM, PQC badge, read-only scan, --demo, and harness', () => {
+describe('Phase 1: CBOM, PQC badge, read-only scan, and harness', () => {
   test('toCbom emits CycloneDX 1.5 structure and summarizes quantum-vulnerable findings', () => {
     const findings = [
       { name: 'Quantum-Vulnerable Crypto', severity: 'HIGH', file: 'src/keys.js', line: 12, snippet: "generateKeyPairSync('rsa')" },
@@ -44,16 +43,6 @@ describe('Phase 1: CBOM, PQC badge, read-only scan, --demo, and harness', () => 
     expect(pqcBadgeLine([
       { name: 'Quantum-Vulnerable Crypto', severity: 'HIGH', file: 'a.js', line: 1, snippet: 'rsa' },
     ])).toContain('PQC-1%20findings-orange');
-  });
-
-  test('runDemo completes Red -> Green -> Clean diff in an isolated temp dir (Node 24+ PQC)', () => {
-    const res = runDemo({ quiet: true });
-    expect(res.beforeCount).toBeGreaterThanOrEqual(3);
-    expect(res.afterCount).toBe(0);
-    expect(res.diff).toContain('-  return `SELECT id, email FROM users WHERE id =');
-    expect(res.diff).toContain("createHash('sha384')");
-    expect(res.diff).toContain("generateKeyPairSync('ml-kem-768')");
-    expect(fs.existsSync(res.tempDir)).toBe(false);
   });
 
   test('scanner flags classical elliptic curves (ed25519/x25519) as Quantum-Vulnerable Crypto', () => {

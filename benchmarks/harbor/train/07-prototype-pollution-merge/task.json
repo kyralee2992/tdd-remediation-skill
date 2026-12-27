@@ -1,0 +1,10 @@
+{
+  "id": "harbor-train-07-proto",
+  "split": "train",
+  "category": "legacy",
+  "title": "Prototype Pollution: guard dynamic bracket assignment against __proto__",
+  "targetFindings": [
+    "Prototype Pollution Bracket"
+  ],
+  "exploitTestFile": "exploit.test.js"
+}

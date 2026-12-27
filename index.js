@@ -21,8 +21,8 @@ const withHooks  = args.includes('--with-hooks');
 const skipScan   = args.includes('--skip-scan');
 const isServe    = args[0] === 'serve';
 const isScan     = args[0] === 'scan' || args.includes('--scan');
-const isDemo     = args[0] === 'demo' || args.includes('--demo');
 const isMcp      = args[0] === 'mcp';
+const isEvolve   = args[0] === 'evolve';
 const isAI       = args.includes('--ai');
 const allowWrites = args.includes('--allow-writes');
 const isVerbose  = args.includes('--verbose');
@@ -95,18 +95,79 @@ if (args[0] === 'init') {
   process.exit(0);
 }
 
+// ─── 1-step Evolve mode early exit (offline Harbor + Hitch + tdd-patterns) ────
+
+if (isEvolve) {
+  const { runEvolve, runLiveEvolve, runRsiEvolve } = require('./lib/evolve');
+  const patIdx = args.indexOf('--patterns-dir');
+  const patternsDir = patIdx !== -1 && args[patIdx + 1] ? args[patIdx + 1] : undefined;
+  const iterIdx = args.indexOf('--iterations');
+  const iterations = iterIdx !== -1 && args[iterIdx + 1] ? Number(args[iterIdx + 1]) : 3;
+  const metaModelIdx = args.indexOf('--meta-model');
+  const metaModel = metaModelIdx !== -1 && args[metaModelIdx + 1] ? args[metaModelIdx + 1] : null;
+  const dryRun = args.includes('--dry-run');
+  const noSync = args.includes('--no-sync');
+  const isRsi = args.includes('--rsi');
+  const maxAttIdx = args.indexOf('--max-attempts');
+  const maxAttempts = maxAttIdx !== -1 && args[maxAttIdx + 1] ? Number(args[maxAttIdx + 1]) : null;
+  const greenModIdx = args.indexOf('--green-model');
+  const greenModel = greenModIdx !== -1 && args[greenModIdx + 1] ? args[greenModIdx + 1] : null;
+  const noTui = args.includes('--no-tui');
+
+  if (isRsi) {
+    runRsiEvolve({
+      packageDir: __dirname,
+      patternsDir,
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      model: config.model,
+      metaModel,
+      iterations,
+      dryRun,
+      noSync,
+      ...(maxAttempts ? { maxAttempts } : {}),
+    }).then((result) => {
+      process.exit(result.eligible ? 0 : 1);
+    }).catch((err) => {
+      console.error(`❌ RSI evolve failed: ${err.message}`);
+      process.exit(1);
+    });
+    return;
+  }
+
+  if (args.includes('--live')) {
+    runLiveEvolve({
+      packageDir: __dirname,
+      patternsDir,
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      model: config.model,
+      dryRun,
+      noSync,
+      ...(maxAttempts ? { maxAttempts } : {}),
+    }).then((result) => {
+      process.exit(result.eligible ? 0 : 1);
+    }).catch((err) => {
+      console.error(`❌ Live evolve failed: ${err.message}`);
+      process.exit(1);
+    });
+    return;
+  }
+
+  const result = runEvolve({
+    packageDir: __dirname,
+    patternsDir,
+    dryRun,
+    noSync,
+  });
+  process.exit(result.eligible ? 0 : 1);
+}
+
 // ─── MCP Server mode early exit (stdio JSON-RPC 2.0) ──────────────────────────
 
 if (isMcp) {
   require('./lib/mcp').startMcpServer(projectDir);
   return;
-}
-
-// ─── Demo mode early exit (60s sandbox, never touches current repo) ───────────
-
-if (isDemo) {
-  require('./lib/demo').runDemo();
-  process.exit(0);
 }
 
 // ─── Read-only Scan mode early exit (zero repo mutations) ─────────────────────
@@ -240,7 +301,7 @@ for (const item of ['SKILL.md', 'prompts', 'templates']) {
   }
 }
 
-// Overlay any champion rules from harness/prompts/ (when present) onto installed prompts
+// Overlay any RSI-evolved champion rules from harness/prompts/ onto installed prompts
 const { readPromptWithHarness } = require('./lib/auditor');
 for (const promptName of ['red-phase.md', 'green-phase.md']) {
   const mergedPrompt = readPromptWithHarness(__dirname, promptName);

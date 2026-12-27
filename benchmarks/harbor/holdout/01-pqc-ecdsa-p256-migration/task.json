@@ -1,0 +1,11 @@
+{
+  "id": "harbor-holdout-01-pqc-ecdsa",
+  "split": "holdout",
+  "category": "pqc",
+  "title": "PQC Holdout (Unpin): migrate ECDSA P-256 signing key generation",
+  "targetFindings": [
+    "Quantum-Vulnerable Crypto",
+    "Weak Key Size"
+  ],
+  "exploitTestFile": "exploit.test.js"
+}
