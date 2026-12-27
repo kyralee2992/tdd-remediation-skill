@@ -1,7 +1,7 @@
 {
   "name": "@lhi/tdd-audit",
   "version": "1.23.4",
-  "description": "Security skill installer for Claude Code, Gemini CLI, Cursor, Codex, and OpenCode. Patches vulnerabilities using a Red-Green-Refactor exploit-test protocol.",
+  "description": "AI agent security plugin for Claude Code, Gemini CLI, Cursor, Codex, and OpenCode. Provides the /tdd-audit skill and a zero-dependency stdio MCP server (tdd_scan, tdd_cbom, tdd_verify_fix).",
   "main": "index.js",
   "bin": {
     "tdd-audit": "index.js"
@@ -9,24 +9,20 @@
   "files": [
     "index.js",
     "lib/",
-    "harness/",
-    "benchmarks/hitch/",
+    ".claude-plugin/",
+    "skills/",
     "SKILL.md",
     "prompts/",
     "templates/",
     "workflows/",
-    "action.yml",
     "README.md",
-    "LICENSE",
-    "docs/"
+    "LICENSE"
   ],
   "scripts": {
     "test": "jest --forceExit",
-    "test:unit": "jest --testPathPatterns=__tests__/unit --forceExit --coverage",
+    "test:unit": "jest --testPathPatterns=__tests__/unit --forceExit",
     "test:security": "jest --testPathPatterns=__tests__/security --forceExit",
-    "test:e2e": "jest --testPathPatterns=__tests__/e2e --forceExit",
-    "test:smoke": "node index.js --local --skip-scan && echo 'Smoke test passed'",
-    "evolve": "node index.js evolve"
+    "test:smoke": "node index.js --local --skip-scan && echo 'Smoke test passed'"
   },
   "keywords": [
     "security",
@@ -40,14 +36,11 @@
     "audit",
     "claude",
     "ai-agent",
+    "plugin",
     "skill",
-    "react",
-    "nextjs",
-    "react-native",
-    "expo",
-    "flutter",
-    "mobile-security",
-    "vibecoding"
+    "mcp",
+    "cbom",
+    "pqc"
   ],
   "engines": {
     "node": ">=16.7.0"
@@ -63,12 +56,6 @@
     "url": "https://github.com/kyralee2992/tdd-remediation-skill/issues"
   },
   "devDependencies": {
-    "ink-testing-library": "^4.0.0",
     "jest": "^30.3.0"
-  },
-  "dependencies": {
-    "fastify": "^5.8.4",
-    "ink": "^5.2.1",
-    "react": "^18.3.1"
   }
 }

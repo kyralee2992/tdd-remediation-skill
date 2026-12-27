@@ -6,11 +6,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { toCbom } = require('../../lib/reporter');
-const { pqcBadgeLine } = require('../../lib/badge');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-describe('Phase 1: CBOM, PQC badge, read-only scan, and harness', () => {
+describe('CBOM and read-only scan', () => {
   test('toCbom emits CycloneDX 1.5 structure and summarizes quantum-vulnerable findings', () => {
     const findings = [
       { name: 'Quantum-Vulnerable Crypto', severity: 'HIGH', file: 'src/keys.js', line: 12, snippet: "generateKeyPairSync('rsa')" },
@@ -36,13 +35,6 @@ describe('Phase 1: CBOM, PQC badge, read-only scan, and harness', () => {
     const cbom = toCbom([], '/tmp/clean-app');
     expect(cbom.pqcSummary.pqcReady).toBe(true);
     expect(cbom.components).toEqual([]);
-  });
-
-  test('pqcBadgeLine renders ready or findings badge with safe URL', () => {
-    expect(pqcBadgeLine([])).toContain('PQC-ready-brightgreen');
-    expect(pqcBadgeLine([
-      { name: 'Quantum-Vulnerable Crypto', severity: 'HIGH', file: 'a.js', line: 1, snippet: 'rsa' },
-    ])).toContain('PQC-1%20findings-orange');
   });
 
   test('scanner flags classical elliptic curves (ed25519/x25519) as Quantum-Vulnerable Crypto', () => {
